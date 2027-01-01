@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07111f">
+<title>中禅寺湖レイクトラウト・ナビ</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>🎣 中禅寺湖レイクトラウト・ナビ <span id="net"></span></header>
+<main>
+<section class="tab on" id="t-pred">
+  <div class="note warn" id="season" hidden></div>
+  <form class="card" id="cond" onsubmit="return false">
+    <div class="row">
+      <label>釣行日<input type="date" id="date"></label>
+      <label>時刻<input type="time" id="clock" value="05:30" step="900"></label>
+    </div>
+    <div class="note" id="wxMsg"></div>
+    <div class="chips" id="summary"></div>
+    <details id="details">
+      <summary>条件を微調整する（水温・飛距離・風など）</summary>
+      <div class="row">
+        <label>水温 ℃<input type="number" id="waterTemp" step="0.5" min="0" max="30" inputmode="decimal"></label>
+        <label>水位<select id="waterLevel"><option value="low">低水位</option><option value="normal" selected>平水</option><option value="high">増水</option></select></label>
+        <label>水位 基準比m（任意）<input type="number" id="levelNum" step="0.1" inputmode="decimal" placeholder="-0.5"></label>
+        <label>光量<select id="light"><option value="auto">自動判定</option><option value="low">ローライト</option><option value="mid">やや明るい</option><option value="bright">快晴ハイライト</option></select></label>
+        <label>天候<select id="weather"></select></label>
+        <label>雲量 %<input type="number" id="cloud" min="0" max="100" inputmode="numeric"></label>
+        <label>気圧 hPa（海面）<input type="number" id="pressure" min="900" max="1060" step="1" inputmode="numeric"></label>
+        <label>気圧の傾向<select id="pressureTrend"><option value="down">下降中</option><option value="stable" selected>安定</option><option value="up">上昇中</option></select></label>
+        <label>前日の天候<select id="prevWeather"></select></label>
+        <label>風向（吹いてくる方角）<select id="windSel"></select></label>
+        <label>風向 °<input type="number" id="windDeg" min="0" max="359" inputmode="numeric"></label>
+        <label>風速 m/s<input type="number" id="windSpeed" min="0" max="40" step="0.5" inputmode="decimal"></label>
+        <label>想定飛距離 m<input type="number" id="castDistance" min="10" max="150" inputmode="numeric"></label>
+        <label>着底カウント 秒<input type="number" id="sinkCount" min="1" max="90" inputmode="numeric"></label>
+      </div>
+    </details>
+  </form>
+  <div class="seg area"></div>
+  <div class="card ai" id="aiCard" hidden></div>
+  <div id="ranking"></div>
+  <p class="note">点数は風向25・水温と飛距離25・光と気圧15・水位5・過去実績30の目安です。解禁期間と禁止区域は漁協の公示で確認してください。</p>
+  <button class="pri fab" id="aiBtn">🤖 AI補正する</button>
+</section>
+
+<section class="tab" id="t-map">
+  <div class="seg area"></div>
+  <div class="note warn" id="mapSeason" hidden></div>
+  <div id="mapWrap">
+    <div id="map"></div>
+    <div id="compass"><div id="arrow">⬇</div><div id="windTxt">風向不明</div></div>
+    <div class="maptools">
+      <button id="depthBtn">🌊深浅図</button>
+      <button id="heatBtn" class="pri">🔥ヒート</button>
+      <button id="gpsBtn">📍現在地</button>
+      <button id="editBtn">✏️ピン編集</button>
+    </div>
+    <div id="editMsg" hidden>ドラッグで移動／地図タップで追加</div>
+  </div>
+  <p class="note">赤=S(72点〜) 橙=A(58点〜) 青=B 灰=禁漁 ／ 🅿️タップで徒歩時間メモ。矢印は風が流れていく向き。赤破線より西は禁漁（線は目安）。南岸は熊に注意。</p>
+</section>
+
+<section class="tab" id="t-add">
+  <form class="card" id="form">
+    <h2>釣果を登録</h2>
+    <p class="note">気象と水の条件は「予測」画面の値を引き継ぎます。違う日の分は直してください。</p>
+    <div class="row">
+      <label>日付<input type="date" name="date" required></label>
+      <label>時間帯<select name="time"></select></label>
+    </div>
+    <div class="row">
+      <label>情報元<select name="source"></select></label>
+      <label>誰から（名前・アカウント）<input name="angler" list="anglers" maxlength="40" autocomplete="off"></label>
+    </div>
+    <datalist id="anglers"></datalist>
+    <label>ポイント<select name="point" required></select></label>
+    <button type="button" id="fGps">📍現在地から最寄りポイントを選ぶ</button>
+    <div class="note" id="fGpsMsg"></div>
+    <div class="row">
+      <label>天候<select name="weather"></select></label>
+      <label>風向<select name="wind"></select></label>
+      <label>飛距離 m（例 45 / 40〜60）<input name="distance" required></label>
+      <label>サイズ cm<input type="number" name="sizeCm" min="10" max="150" step="0.5" inputmode="decimal"></label>
+    </div>
+    <label>ルアー<input name="lure" list="lures" required></label>
+    <datalist id="lures"></datalist>
+    <details>
+      <summary>詳細（水温・水位・気圧など）</summary>
+      <div class="row">
+        <label>水温 ℃<input type="number" name="waterTemp" step="0.5"></label>
+        <label>水位（low/normal/high か m）<input name="waterLevel"></label>
+        <label>光量<input name="lightLevel"></label>
+        <label>気圧 hPa<input type="number" name="pressure"></label>
+        <label>前日の天候<select name="prevWeather"></select></label>
+        <label>実測飛距離 m<input type="number" name="castDistance"></label>
+        <label>着底カウント<input type="number" name="sinkCount"></label>
+      </div>
+    </details>
+    <label>メモ<textarea name="memo"></textarea></label>
+    <button class="pri">保存する</button>
+  </form>
+</section>
+
+<section class="tab" id="t-data">
+  <div class="card">
+    <h2>バックアップ</h2>
+    <button id="expBtn">💾 JSONを書き出す</button>
+    <button id="csvBtn">📊 CSVを書き出す</button>
+    <label>JSONから復元（上書き）<input type="file" id="resFile" accept=".json,.txt,application/json,text/plain"></label>
+    <label>釣果を追加（合体・重複除外）<input type="file" id="addFile" accept=".json,.txt,application/json,text/plain"></label>
+    <label>貼り付けて追加<textarea id="pasteText" placeholder='[{"date":"2027-04-10","point":"立木観音前", ...}]'></textarea></label>
+    <button id="pasteBtn">貼り付けた内容を追加</button>
+  </div>
+  <div class="card">
+    <h2>仲間と共有</h2>
+    <p class="note">名前と合言葉を入れると、あなたが追加した釣果（メモを含む）が仲間全員に自動で共有され、仲間の釣果もここに集まります。</p>
+    <label>あなたの名前<input id="myName" maxlength="40" autocomplete="off"></label>
+    <label>合言葉（管理者から聞いたもの）<input type="password" id="token" autocomplete="off"></label>
+    <button id="syncBtn">🔄 今すぐ共有する</button>
+    <p class="note" id="syncMsg"></p>
+    <label class="chk"><input type="checkbox" id="ownOnly">実績スコアは「自分の釣果」だけを使う</label>
+  </div>
+  <div class="card">
+    <h2>集まった情報</h2>
+    <p class="note" id="seedInfo"></p>
+    <p class="note">このアプリの管理者は、開いている端末の種類・名前・最後に開いた時刻を確認できます。</p>
+  </div>
+  <div class="card"><h2 id="count"></h2><label>誰の情報かで絞り込み<select id="whoFilter"></select></label><div id="list"></div></div>
+</section>
+</main>
+<nav>
+  <button class="on" data-t="pred"><b>🎯</b>予測</button>
+  <button data-t="map"><b>🗺️</b>地図</button>
+  <button data-t="add"><b>✏️</b>登録</button>
+  <button data-t="data"><b>🗂️</b>データ</button>
+</nav>
+<div id="toast" role="status"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

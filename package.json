@@ -1,0 +1,10 @@
+{
+  "name": "chuzenji-navi",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "dev": "npx wrangler pages dev",
+    "deploy": "npx wrangler pages deploy"
+  }
+}

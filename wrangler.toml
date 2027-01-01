@@ -1,0 +1,13 @@
+name = "chuzenji-navi"
+pages_build_output_dir = "public"
+compatibility_date = "2026-12-01"
+
+# Workers AI（AI補正）
+[ai]
+binding = "AI"
+
+# 管理画面(/admin)と仲間内の共有：`npx wrangler d1 create chuzenji-navi` で出たidを入れて有効化
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "chuzenji-navi"
+# database_id = "ここにdatabase id"
